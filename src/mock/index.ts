@@ -192,22 +192,48 @@ Mock.mock('/api/user/logout', 'post', () => {
 })
 
 Mock.mock('/api/user/info', 'get', (config: any) => {
-  const token = config.headers.Authorization
+  let token = ''
+  
+  try {
+    if (config && config.headers) {
+      if (typeof config.headers === 'object') {
+        token = config.headers.Authorization || config.headers.authorization || ''
+      }
+      if (!token && typeof config.headers.get === 'function') {
+        token = config.headers.get('Authorization') || config.headers.get('authorization') || ''
+      }
+    }
+    
+    if (!token) {
+      const localToken = localStorage.getItem('token')
+      if (localToken) {
+        token = `Bearer ${localToken}`
+      }
+    }
+  } catch (e) {
+    console.error('获取token时出错:', e)
+  }
+  
   if (token) {
-    const userId = parseInt(token.replace('Bearer mock-token-', ''))
-    const user = users.find(u => u.id === userId)
-    const role = roles.find(r => r.name === user?.role)
-    return {
-      code: 200,
-      message: '获取成功',
-      data: {
-        user: {
-          id: user?.id,
-          username: user?.username,
-          name: user?.name,
-          role: user?.role
-        },
-        permissions: role?.permissions || []
+    const tokenMatch = token.match(/mock-token-(\d+)/)
+    if (tokenMatch) {
+      const userId = parseInt(tokenMatch[1])
+      const user = users.find(u => u.id === userId)
+      if (user) {
+        const role = roles.find(r => r.name === user.role)
+        return {
+          code: 200,
+          message: '获取成功',
+          data: {
+            user: {
+              id: user.id,
+              username: user.username,
+              name: user.name,
+              role: user.role
+            },
+            permissions: role?.permissions || []
+          }
+        }
       }
     }
   }
